@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Basketball League Stats</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { margin:0; font-family:Arial; background:#0b0b0b; color:white;}
+header { background:#c8102e; padding:15px; text-align:center; font-size:22px; font-weight:bold;}
+.container { padding:15px;}
+.card { background:#1a1a1a; padding:10px; margin:10px 0; border-radius:8px;}
+button, select { padding:8px; margin:5px;}
+table { width:100%; border-collapse:collapse;}
+th { background:#222;}
+td, th { padding:6px; border-bottom:1px solid #333; text-align:center;}
+</style>
+</head>
+
+<body>
+
+<header>Basketball League Stats</header>
+
+<div class="container">
+
+<h3>Filters</h3>
+<select id="teamFilter"></select>
+<select id="gameFilter"></select>
+<button onclick="applyFilters()">Apply</button>
+<button onclick="sortByPoints()">Sort by Points</button>
+
+<h3>Performance Chart</h3>
+<canvas id="chart"></canvas>
+
+<div id="players"></div>
+
+</div>
+
+<script>
+
+// 🔥 NAME POOL (REALISTIC)
+const firstNames = ["Jayden","Malik","Jordan","Ethan","Noah","Liam","Mason","Lucas","Aiden","Elijah","Zion","Jalen","Devin","Tyrese","Kobe","Isaiah","Caleb","Marcus","Andre","Darius","Kevin","Chris","Anthony","Brandon","Jamal","Victor","Carlos","Luis","Javier","Diego"];
+const lastNames = ["Carter","Johnson","Smith","Williams","Brown","Davis","Miller","Wilson","Moore","Taylor","Anderson","Thomas","Jackson","White","Harris","Martin","Thompson","Garcia","Martinez","Robinson","Clark","Rodriguez","Lewis","Lee","Walker","Hall","Allen","Young","King","Wright"];
+
+// 🧠 UNIQUE NAME GENERATOR
+let usedNames = new Set();
+function getUniqueName(){
+  let name;
+  do {
+    name = firstNames[Math.floor(Math.random()*firstNames.length)] + " " +
+           lastNames[Math.floor(Math.random()*lastNames.length)];
+  } while(usedNames.has(name));
+  usedNames.add(name);
+  return name;
+}
+
+// 🎮 PLAYER GENERATOR
+function generatePlayers(count){
+  return Array.from({length: count}, () => ({
+    name: getUniqueName(),
+    games: Array.from({length:10}, (_, g) => ({
+      game: g+1,
+      pts: Math.floor(Math.random()*25)+5,
+      reb: Math.floor(Math.random()*10),
+      ast: Math.floor(Math.random()*8),
+      stl: Math.floor(Math.random()*4),
+      blk: Math.floor(Math.random()*3),
+      to: Math.floor(Math.random()*5),
+      fgm: Math.floor(Math.random()*10),
+      fga: Math.floor(Math.random()*20),
+      ftm: Math.floor(Math.random()*6),
+      fta: Math.floor(Math.random()*8)
+    }))
+  }));
+}
+
+// 🏀 TEAMS
+let teams = {
+  Hawks: {
+    coach: "Coach Daniels",
+    players: [
+      {
+        name: "Geiram Nazario Baez",
+        games: [
+          {game:1,pts:30,reb:5,ast:6,stl:2,blk:1,to:3,fgm:11,fga:20,ftm:4,fta:4},
+          {game:2,pts:22,reb:4,ast:5,stl:1,blk:0,to:2,fgm:8,fga:17,ftm:3,fta:3},
+          {game:3,pts:25,reb:4,ast:5,stl:2,blk:1,to:3,fgm:10,fga:18,ftm:2,fta:2},
+          {game:4,pts:21,reb:4,ast:6,stl:1,blk:0,to:3,fgm:8,fga:15,ftm:3,fta:4},
+          {game:5,pts:23,reb:4,ast:5,stl:2,blk:1,to:2,fgm:9,fga:18,ftm:3,fta:3}
+        ]
+      },
+      ...generatePlayers(9)
+    ]
+  },
+  Tigers: { coach:"Coach Rivera", players: generatePlayers(10)},
+  Sharks: { coach:"Coach Bennett", players: generatePlayers(10)},
+  Wolves: { coach:"Coach Carter", players: generatePlayers(10)},
+  Eagles: { coach:"Coach Thompson", players: generatePlayers(10)}
+};
+
+// 📊 EFFICIENCY
+function calcEFF(g){
+  return g.pts+g.reb+g.ast+g.stl+g.blk-(g.fga-g.fgm)-(g.fta-g.ftm)-g.to;
+}
+
+// 📈 CHART
+function drawChart(player){
+  new Chart(document.getElementById("chart"), {
+    type:"line",
+    data:{
+      labels: player.games.map(g=>"G"+g.game),
+      datasets:[{label:player.name,data:player.games.map(g=>g.pts)}]
+    }
+  });
+}
+
+// 🔽 SORT
+function sortByPoints(){
+  Object.keys(teams).forEach(team=>{
+    teams[team].players.sort((a,b)=>
+      b.games.reduce((s,g)=>s+g.pts,0) -
+      a.games.reduce((s,g)=>s+g.pts,0)
+    );
+  });
+  render();
+}
+
+// 🎯 FILTER
+function applyFilters(){
+  let t = teamFilter.value;
+  let g = gameFilter.value;
+
+  let filtered = {};
+  filtered[t] = {
+    coach: teams[t].coach,
+    players: teams[t].players.map(p=>({
+      name:p.name,
+      games:p.games.filter(x=>x.game==g)
+    }))
+  };
+
+  render(filtered);
+}
+
+// 🖥️ RENDER
+function render(data=teams){
+  let container=document.getElementById("players");
+  container.innerHTML="";
+
+  Object.keys(data).forEach(team=>{
+    container.innerHTML+=`<h2>${team} (Coach: ${data[team].coach})</h2>`;
+
+    data[team].players.forEach(p=>{
+      let html=`<div class="card">
+      <h3 onclick='drawChart(${JSON.stringify(p)})'>${p.name}</h3>
+      <table><tr>
+      <th>G</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>EFF</th>
+      </tr>`;
+
+      p.games.forEach(g=>{
+        html+=`<tr>
+        <td>${g.game}</td>
+        <td>${g.pts}</td>
+        <td>${g.reb}</td>
+        <td>${g.ast}</td>
+        <td>${g.stl}</td>
+        <td>${g.blk}</td>
+        <td>${calcEFF(g)}</td>
+        </tr>`;
+      });
+
+      html+="</table></div>";
+      container.innerHTML+=html;
+    });
+  });
+}
+
+// 🔧 INIT
+function init(){
+  Object.keys(teams).forEach(t=>{
+    teamFilter.innerHTML+=`<option>${t}</option>`;
+  });
+
+  for(let i=1;i<=10;i++){
+    gameFilter.innerHTML+=`<option>${i}</option>`;
+  }
+}
+
+init();
+render();
+
+</script>
+
+</body>
+</html>
